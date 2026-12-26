@@ -26,3 +26,12 @@ docker run \
     --mount type=tmpfs,dst=/tmp \
     --entrypoint /opt/test-runner/bin/smoke_test.sh \
     elixir-test-runner
+
+# run the program tests, which need nothing from outside the image
+docker run \
+    --rm \
+    --network none \
+    --read-only \
+    --mount type=tmpfs,dst=/tmp \
+    --entrypoint /opt/test-runner/bin/program_test.sh \
+    elixir-test-runner
