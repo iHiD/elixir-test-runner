@@ -24,17 +24,37 @@ defmodule LineTracer do
   written, or the rewrite fails, it runs as written with no line events.
   """
   def run(path) do
-    with calls when calls not in [nil, ""] <- System.get_env("INTEROP_CALLS"),
-         {:ok, quoted} <- Code.string_to_quoted(File.read!(path), file: path, columns: true),
-         :ok <- compile_as_written(quoted, path),
-         {:ok, traced} <- safely(fn -> rewrite(quoted) end) do
-      # Compiling the program as written already printed its warnings.
-      # Code.compile_quoted runs the top level as Code.require_file does.
-      Code.with_diagnostics([log: false], fn -> Code.compile_quoted(traced, path) end)
-      :ok
+    with {:ok, quoted} <- Code.string_to_quoted(File.read!(path), file: path, columns: true),
+         {:ok, traced} <- traced(quoted, path) do
+      run_traced(traced, path)
     else
       _ -> Code.require_file(path)
     end
+  end
+
+  @doc """
+  Runs the parsed program at `path` as `run/1` does, or with
+  `Code.eval_quoted/3` if it can't be traced.
+  """
+  def eval_quoted(quoted, path) do
+    case traced(quoted, path) do
+      {:ok, traced} -> run_traced(traced, path)
+      _ -> Code.eval_quoted(quoted, [], file: path)
+    end
+  end
+
+  defp traced(quoted, path) do
+    with calls when calls not in [nil, ""] <- System.get_env("INTEROP_CALLS"),
+         :ok <- compile_as_written(quoted, path) do
+      safely(fn -> rewrite(quoted) end)
+    end
+  end
+
+  # Compiling the program as written already printed its warnings.
+  # Code.compile_quoted runs the top level as Code.require_file does.
+  defp run_traced(traced, path) do
+    Code.with_diagnostics([log: false], fn -> Code.compile_quoted(traced, path) end)
+    :ok
   end
 
   # Compiles every module in the program, and the rest of it as the body of a
