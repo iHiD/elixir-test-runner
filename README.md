@@ -31,6 +31,8 @@ The caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the pipes' paths before
 The script loads every `.ex` file in the folder before it runs `main.exs`, so the program can `import` a module from one of them.
 The program's output, error output and exit code are the same as with `elixir -r "*.ex" main.exs`.
 
+`bin/run-program.sh` starts by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `tests.task_ids` and `programs.stdout`, separated by tabs.
+
 `bin/program_test.sh` stands in for the caller, and runs the program in `program_test/maze`.
 `bin/run-tests-in-docker.sh` runs it after the smoke tests.
 

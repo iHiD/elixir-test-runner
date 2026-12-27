@@ -28,6 +28,8 @@ run_program() {
   while IFS=$'\t' read -r name line <&3; do
     calls+=("${name}:${line}")
     case "${name}" in
+      @*)
+        ;;
       can_move)
         if (( moves < 2 )); then printf 'ok\ttrue\n' >&4; else printf 'ok\tfalse\n' >&4; fi
         ;;
@@ -48,7 +50,7 @@ run_program() {
   wait $!
   code=$?
   output=$(cat "${dir}/output")
-  expected_calls="program_started:0 can_move:4 move:4 can_move:4 move:4 can_move:4 turn_left:5"
+  expected_calls=$'@launched:tests.results_per_test\ttests.task_ids\tprograms.stdout program_started:0 can_move:4 move:4 can_move:4 move:4 can_move:4 turn_left:5'
 
   if [[ "${calls[*]}" != "${expected_calls}" || "${code}" != "$2" || "${output}" != "$3" ]]; then
     echo "run-program.sh failed with the reply '$1' to turn_left"
