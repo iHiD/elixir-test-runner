@@ -72,7 +72,7 @@ run_program "done" 0 '3:Starting\n'
 run_program $'error\tYou walked into a wall' 1 '3:Starting\n'
 
 # $1: the program's main.exs
-# $2: the expected lines on the calls pipe, after @launched
+# $2: the expected lines on the calls pipe, after @launched, leaving out the line tracer's events
 # Answers every call with "ok".
 print_program() {
   local dir line calls=""
@@ -87,6 +87,9 @@ print_program() {
   exec 3< "${dir}/calls" 4> "${dir}/replies"
   IFS= read -r line <&3
   while IFS= read -r line <&3; do
+    case "${line}" in
+      @line_started* | @variable_changed* | @lines_stopped*) continue ;;
+    esac
     calls+="${line}"$'\n'
     case "${line}" in
       @*) ;;
