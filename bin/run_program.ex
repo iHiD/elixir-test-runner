@@ -21,7 +21,7 @@ defmodule RunProgram do
     {result, diagnostics} =
       Code.with_diagnostics([log: true], fn ->
         try do
-          Code.eval_quoted(quoted, [], file: path)
+          LineTracer.eval_quoted(quoted, path)
           :ok
         rescue
           error in CompileError -> {:compile, error, __STACKTRACE__}

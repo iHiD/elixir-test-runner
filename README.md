@@ -31,7 +31,40 @@ The caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the pipes' paths before
 The script loads every `.ex` file in the folder before it runs `main.exs`, so the program can `import` a module from one of them.
 The program's output, error output and exit code are the same as with `elixir -r "*.ex" main.exs`.
 
-`bin/run-program.sh` starts by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `tests.task_ids`, `programs.stdout` and `programs.structured_errors`, separated by tabs.
+`bin/run-program.sh` starts by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `tests.task_ids`, `programs.stdout`, `programs.executed_lines` and `programs.structured_errors`, separated by tabs.
+
+### Lines and variables (`programs.executed_lines`)
+
+Elixir has no hook that runs on every line, so `RunProgram` runs `main.exs` through `LineTracer` in `bin/line_tracer.ex`.
+`LineTracer` parses `main.exs` and adds a call before each expression of the top level and of each function, and of each block inside them, such as an `if` or a `case` clause.
+Each added call carries its expression's line and reads the variables with `binding()`, and the world's macros still see the line of the code that calls them.
+The program then runs with `Code.compile_quoted`, which runs a script as `Code.require_file` does.
+
+The added calls read every variable, so Elixir would no longer warn about the unused ones.
+So `LineTracer` first compiles the program as written without running it, and prints its warnings.
+It compiles each module in the program, and the rest of the program as the body of a function.
+If that fails, or the program doesn't parse, or the rewrite fails, the script runs `main.exs` as written, with no line events, and Elixir reports the error as it would without the script.
+
+The script sends these events on the calls pipe:
+
+- `@line_started` before each line of `main.exs` runs.
+  A line that runs again straight after itself is sent once.
+- `@variable_changed` for each variable a line changed, before the next `@line_started` in the same function call.
+  A function's parameters are sent on its first line.
+  An anonymous function sends only its own parameters, and not the variables around it.
+  When a line calls a function and then sets a variable from the result, the change arrives after the called function's lines, and it names the calling line.
+  The same goes for a variable set from a block, such as `x = if ...`.
+- `@lines_stopped` in place of the 10,001st `@line_started`.
+  After that, the program carries on with no more line or variable events.
+
+A `for` line is sent each time the loop goes round, with the new values of its variables.
+If a block's last expression sets a variable, its change is sent straight after it.
+Any other last expression is left as it is, so a call in it stays a tail call.
+
+A value is written as `inspect/2` writes it, and is cut at 100 characters.
+Functions aren't sent.
+Each process keeps its own count of lines, and opens the calls pipe for itself.
+A run that sends 10,000 lines takes about 0.5 seconds more than the same run without the events.
 
 ### Errors (`programs.structured_errors`)
 
