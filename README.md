@@ -31,7 +31,39 @@ The caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the pipes' paths before
 The script loads every `.ex` file in the folder before it runs `main.exs`, so the program can `import` a module from one of them.
 The program's output, error output and exit code are the same as with `elixir -r "*.ex" main.exs`.
 
-`bin/run-program.sh` starts by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `tests.task_ids` and `programs.stdout`, separated by tabs.
+`bin/run-program.sh` starts by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `tests.task_ids`, `programs.stdout` and `programs.structured_errors`, separated by tabs.
+
+### Errors (`programs.structured_errors`)
+
+`bin/run-program.exs` runs `RunProgram` in `bin/run_program.ex`, which parses `main.exs` and then evaluates it.
+When the program has an error that nothing catches, it sends an `error_raised` event on the calls pipe.
+The error still goes to the error output, and the program exits with code 1.
+The event's fields are the kind, the line of `main.exs`, the type and the message.
+
+| Kind | When | Type |
+|---|---|---|
+| `syntax` | Elixir can't parse `main.exs` | The exception, such as `SyntaxError` or `MismatchedDelimiterError` |
+| `compile` | Elixir can't compile part of it, for example because a function is undefined | `CompileError`, with one event for each error that Elixir reports |
+| `runtime` | The program raises, throws or exits with a reason other than `:normal` or `:shutdown` | The exception, or `throw` or `exit` |
+
+After those come pairs of a name and a value: `file`, which is `main.exs`, `start_column` where Elixir gives one, and `raw`, which is Elixir's message.
+
+After a runtime error, an `error_frame_added` event follows for each place in `main.exs` that was running, innermost first.
+Its fields are the line, the file and the function, written as `Module.function/arity`, which is empty at the top level of the script.
+The stack trace in `raw` and in the error output stops at the outermost place in `main.exs`.
+
+```
+@error_raised	syntax	5	MismatchedDelimiterError	unexpected reserved word: end	file	main.exs	start_column	7	raw	** (MismatchedDelimiterError) mismatched delimiter found on main.exs:6:1:\n...
+```
+
+```
+@error_raised	runtime	4	ArithmeticError	bad argument in arithmetic expression	file	main.exs	raw	** (ArithmeticError) bad argument in arithmetic expression\n    :erlang.div(10, 0)\n...
+@error_frame_added	4	main.exs	Walker.steps_left/1
+@error_frame_added	8	main.exs	Walker.walk/0
+@error_frame_added	13	main.exs	
+```
+
+A program that the library stops after a failed call sends no error.
 
 `bin/program_test.sh` stands in for the caller, and runs the program in `program_test/maze`.
 `bin/run-tests-in-docker.sh` runs it after the smoke tests.
