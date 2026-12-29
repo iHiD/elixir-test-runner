@@ -35,7 +35,7 @@ The program's output, error output and exit code are the same as with `elixir -r
 
 ### Errors (`programs.structured_errors`)
 
-`bin/run-program.exs` parses `main.exs` and then evaluates it.
+`bin/run-program.exs` runs `RunProgram` in `bin/run_program.ex`, which parses `main.exs` and then evaluates it.
 When the program has an error that nothing catches, it sends an `error_raised` event on the calls pipe.
 The error still goes to the error output, and the program exits with code 1.
 The event's fields are the kind, the line of `main.exs`, the type and the message.

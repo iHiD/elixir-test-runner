@@ -37,6 +37,10 @@ RUN bin/build-consolidated.sh /opt/test-runner/consolidated
 # the background. This runs the hello-world fixture, so clear /tmp afterwards.
 RUN bin/build-preload.sh /opt/test-runner/preload.bin && rm -rf /tmp/*
 
+# Compile the modules that bin/run-program.sh uses once, so that each run of a
+# program loads them and doesn't compile them again
+RUN elixirc -o /opt/test-runner/ebin bin/*.ex
+
 USER appuser
 
 WORKDIR /opt/test-runner

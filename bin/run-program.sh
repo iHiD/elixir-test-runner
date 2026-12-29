@@ -29,4 +29,4 @@ fi
 
 bin_dir="$(cd "$(dirname "$0")" && pwd)"
 cd "$1" || exit 1
-exec elixir -r "*.ex" "$bin_dir/run-program.exs"
+exec elixir -pa "$bin_dir/../ebin" -r "*.ex" "$bin_dir/run-program.exs"
