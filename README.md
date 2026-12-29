@@ -31,7 +31,7 @@ The caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the pipes' paths before
 The script loads every `.ex` file in the folder before it runs `main.exs`, so the program can `import` a module from one of them.
 The program's output, error output and exit code are the same as with `elixir -r "*.ex" main.exs`.
 
-`bin/run-program.sh` starts by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `tests.task_ids`, `programs.stdout`, `programs.executed_lines` and `programs.structured_errors`, separated by tabs.
+`bin/run-program.sh` starts by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `tests.task_ids`, `programs.stdout`, `programs.executed_lines`, `programs.structured_errors` and `programs.stdout_per_line`, separated by tabs.
 
 ### Lines and variables (`programs.executed_lines`)
 
@@ -97,6 +97,25 @@ The stack trace in `raw` and in the error output stops at the outermost place in
 ```
 
 A program that the library stops after a failed call sends no error.
+
+### Prints and their lines (`programs.stdout_per_line`)
+
+`RunProgram` runs `main.exs` through `WorldsStdout` in `bin/worlds_stdout.ex` before `LineTracer`.
+It sends each print on the calls pipe as `@stdout_written`, with the line that printed it and the text, in place of writing it to stdout.
+
+Every print on the BEAM is a message to the printing process's group leader, which replies once the text is written.
+`WorldsStdout` sets its own group leader for the program, and processes the program spawns inherit it.
+The group leader writes each print to the pipe before it replies, so the print arrives in order with the program's calls.
+It passes every other request, such as reading input, to the original group leader.
+
+A print in the last position of a function leaves no frame for that function on the stack, so the group leader can't find the line there.
+So `WorldsStdout` parses `main.exs` and turns each call to `IO.puts`, `IO.write`, `IO.inspect`, `IO.binwrite`, `:io.format`, `:io.fwrite`, `:io.put_chars`, `:io.nl` and `:io.write` into a call to `WorldsStdout.print_at/4` with the call's line.
+This covers pipes such as `x |> IO.puts()` and captures such as `&IO.puts/1`.
+`print_at/4` notes the line in the process dictionary while the print runs, and the group leader reads it from there.
+A print that the rewrite can't see, such as `dbg` or a bare `puts` after `import IO`, takes the innermost line of `main.exs` on the printing process's stack, or no line if there is none.
+Writes to `:stderr` aren't prints, and still go to the error output.
+
+If the program doesn't parse, the script runs `main.exs` as written, so Elixir reports the error as it would without the script.
 
 `bin/program_test.sh` stands in for the caller, and runs the program in `program_test/maze`.
 `bin/run-tests-in-docker.sh` runs it after the smoke tests.

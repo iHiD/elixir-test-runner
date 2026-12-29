@@ -4,5 +4,6 @@
 
 # The Dockerfile compiles these modules into ebin. Outside the image, compile them here.
 unless Code.ensure_loaded?(LineTracer), do: Code.require_file("line_tracer.ex", __DIR__)
+unless Code.ensure_loaded?(WorldsStdout), do: Code.require_file("worlds_stdout.ex", __DIR__)
 unless Code.ensure_loaded?(RunProgram), do: Code.require_file("run_program.ex", __DIR__)
 RunProgram.run()
